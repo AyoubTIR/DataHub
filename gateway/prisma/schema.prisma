@@ -41,6 +41,7 @@ model Report {
   id        String       @id @default(uuid())
   filename  String
   status    ReportStatus @default(PENDING)
+  stats     Json?
   ownerId   String
   owner     User         @relation(fields: [ownerId], references: [id])
   createdAt DateTime     @default(now())

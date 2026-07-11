@@ -1,34 +1,28 @@
-// TODO: remplacer par un vrai appel HTTP (RPC) vers service-analyse une fois la Phase 3 prête.
-// Contrat attendu (voir brief) : missingValues, duplicates, distributions, correlations (Pearson), anomalies (z-score/IQR).
+// service-analyse est stateless (n'accepte que des uploads de fichier), donc on ne
+// l'appelle pas directement ici. Le gateway calcule les stats à l'upload (via
+// triggerAnalysis) et les persiste sur le Report — on les relit via son endpoint
+// interne, réservé aux appels service-à-service (pas de JWT).
+
+const GATEWAY_URL = process.env.GATEWAY_URL || "http://gateway:4000";
+
+export class StatsNotFoundError extends Error {}
 
 export async function fetchStats(reportId) {
-  // Simule la latence réseau d'un vrai appel RPC vers service-analyse.
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  const response = await fetch(`${GATEWAY_URL}/api/internal/reports/${reportId}/stats`);
 
-  return {
-    reportId,
-    rowCount: 500,
-    columnCount: 4,
-    missingValues: {
-      age: 0.02,
-      revenu: 0.05,
-      ville: 0,
-      email: 0.01,
-    },
-    duplicates: {
-      count: 7,
-      percentage: 0.014,
-    },
-    distributions: {
-      age: { min: 18, max: 82, mean: 41.3, median: 39 },
-      revenu: { min: 12000, max: 98000, mean: 34500, median: 31000 },
-    },
-    correlations: {
-      age_revenu: 0.42,
-    },
-    anomalies: [
-      { column: "revenu", row: 128, value: 980000, method: "z-score" },
-      { column: "age", row: 342, value: 150, method: "IQR" },
-    ],
-  };
+  if (response.status === 404) {
+    throw new StatsNotFoundError(`Rapport ${reportId} introuvable côté gateway.`);
+  }
+
+  if (!response.ok) {
+    throw new Error(`Le gateway a répondu ${response.status} pour le rapport ${reportId}.`);
+  }
+
+  const body = await response.json();
+
+  if (!body.stats) {
+    throw new Error(`Aucune stat disponible pour le rapport ${reportId}.`);
+  }
+
+  return body.stats;
 }

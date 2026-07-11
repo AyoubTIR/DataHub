@@ -1,5 +1,6 @@
 import prisma from "../config/prisma.js";
 import { triggerAnalysis } from "../services/analyseClient.js";
+import { triggerExplanation } from "../services/iaClient.js";
 
 export async function uploadReport(req, res, next) {
   try {
@@ -34,8 +35,15 @@ export async function uploadReport(req, res, next) {
 
     await prisma.report.update({
       where: { id: report.id },
-      data: { status: result.ok ? "ANALYZING" : "FAILED" },
+      data: {
+        status: result.ok ? "ANALYZING" : "FAILED",
+        stats: result.ok ? result.data : undefined,
+      },
     });
+
+    if (result.ok) {
+      await triggerExplanation(report.id);
+    }
   } catch (err) {
     return next(err);
   }
