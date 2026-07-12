@@ -1114,9 +1114,9 @@ svg {
 	background: rgba(255, 90, 54, 0.14);
 }
 
-.report-detail-grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+.report-detail-stack {
+	display: flex;
+	flex-direction: column;
 	gap: 18px;
 }
 
@@ -1166,6 +1166,79 @@ svg {
 	max-height: 320px;
 }
 
+.chart-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 16px;
+}
+
+.chart-card {
+	background: rgba(255, 255, 255, 0.03);
+	border: 1px solid rgba(255, 255, 255, 0.06);
+	border-radius: var(--radius-sm);
+	padding: 16px;
+}
+
+.chart-card-table {
+	grid-column: 1 / -1;
+}
+
+.chart-card-title {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: rgba(255, 255, 255, 0.72);
+	margin-bottom: 6px;
+}
+
+.chart-tooltip {
+	background: rgba(10, 16, 26, 0.94);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: var(--radius-sm);
+	padding: 8px 10px;
+	font-size: 12px;
+}
+
+.chart-tooltip-label {
+	color: rgba(255, 255, 255, 0.56);
+	margin: 0 0 4px;
+}
+
+.chart-tooltip-value {
+	color: white;
+	margin: 0;
+}
+
+.chart-legend-label {
+	color: rgba(255, 255, 255, 0.72);
+	font-size: 12px;
+}
+
+.chart-table-wrap {
+	overflow-x: auto;
+}
+
+.chart-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12.5px;
+}
+
+.chart-table th {
+	text-align: left;
+	color: rgba(255, 255, 255, 0.5);
+	font-weight: 600;
+	padding: 6px 10px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+	white-space: nowrap;
+}
+
+.chart-table td {
+	color: rgba(255, 255, 255, 0.86);
+	padding: 6px 10px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+	white-space: nowrap;
+}
+
 .report-detail-page .empty-state {
 	color: rgba(255, 255, 255, 0.72);
 }
@@ -1176,8 +1249,7 @@ svg {
 
 @media (max-width: 920px) {
 	.dashboard-hero,
-	.login-main,
-	.report-detail-grid {
+	.login-main {
 		grid-template-columns: 1fr;
 	}
 

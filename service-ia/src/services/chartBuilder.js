@@ -3,9 +3,11 @@
 // resolvers.js). Contrat réel de service-analyse (POST /analyze) :
 //
 // { rowCount, columnCount,
-//   columns: [{ name, type: "numeric"|"categorical", missingPercent,
+//   columns: [{ name, type: "numeric"|"categorical"|"date"|"text", missingPercent,
 //               // numeric : min/max/mean/median, distribution.bins[], anomalies.samples[]
-//               // categorical : uniqueCount, distribution.frequencies[] }],
+//               // categorical : uniqueCount, distribution.frequencies[]
+//               // date : min/max, distribution.frequencies[{period, count}]
+//               // text : pas de distribution exploitable → pas de graphique }],
 //   duplicates: { duplicateRowCount, percent },
 //   correlations: { columns: [...], matrix: [[...]] } }
 
@@ -54,6 +56,17 @@ export function buildChartConfig(stats) {
         type: "donut",
         title: `Répartition — ${column.name}`,
         labels: column.distribution.frequencies.map((f) => f.value),
+        datasets: [
+          { label: column.name, data: column.distribution.frequencies.map((f) => f.count) },
+        ],
+      });
+    }
+
+    if (column.type === "date" && column.distribution?.method === "monthly-frequency") {
+      charts.push({
+        type: "line",
+        title: `Évolution — ${column.name}`,
+        labels: column.distribution.frequencies.map((f) => f.period),
         datasets: [
           { label: column.name, data: column.distribution.frequencies.map((f) => f.count) },
         ],
