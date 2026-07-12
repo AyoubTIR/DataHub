@@ -1,6 +1,7 @@
 import prisma from "../config/prisma.js";
 import { verifyGoogleIdToken } from "../config/google.js";
 import { signUserToken } from "../utils/jwt.js";
+import { normalizeEmail, reconcilePendingShares } from "../services/shareService.js";
 
 export async function googleLogin(req, res, next) {
   try {
@@ -16,7 +17,7 @@ export async function googleLogin(req, res, next) {
     let payload;
     try {
       payload = await verifyGoogleIdToken(idToken);
-    } catch (err) {
+    } catch {
       return res.status(401).json({
         error: "unauthenticated",
         message: "id_token Google invalide.",
@@ -30,19 +31,36 @@ export async function googleLogin(req, res, next) {
       });
     }
 
+    // Google renvoie email_verified: false pour certains comptes Workspace mal
+    // configurés. On refuse : sinon n'importe qui pourrait "réclamer" l'email
+    // d'un autre et récupérer les partages qui lui sont adressés.
+    if (payload.email_verified === false) {
+      return res.status(401).json({
+        error: "unauthenticated",
+        message: "Email Google non vérifié.",
+      });
+    }
+
+    const email = normalizeEmail(payload.email);
+
+    // Le rôle n'est JAMAIS lu depuis la requête ni depuis le payload Google :
+    // à la création, Prisma applique le défaut USER. Un admin ne peut être
+    // promu qu'en base (seed). Pas d'auto-attribution possible.
     const user = await prisma.user.upsert({
-      where: { email: payload.email },
+      where: { email },
       update: { name: payload.name || undefined },
       create: {
-        email: payload.email,
+        email,
         name: payload.name || null,
       },
     });
 
-    await prisma.reportShare.updateMany({
-      where: { email: user.email, status: "PENDING" },
-      data: { status: "ACTIVE" },
-    });
+    const reconciled = await reconcilePendingShares(user.email);
+    if (reconciled > 0) {
+      console.log(
+        `[gateway] ${reconciled} partage(s) en attente activé(s) pour ${user.email}`
+      );
+    }
 
     const token = signUserToken(user);
 
@@ -62,6 +80,8 @@ export async function googleLogin(req, res, next) {
 
 export async function me(req, res, next) {
   try {
+    // On relit l'utilisateur en base plutôt que de faire confiance au JWT :
+    // si son rôle a changé (promotion admin en base), on renvoie le rôle à jour.
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
 
     if (!user) {

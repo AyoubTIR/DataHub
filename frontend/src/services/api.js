@@ -9,6 +9,13 @@ class ApiError extends Error {
   }
 }
 
+
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
+
 async function request(path, { method = "GET", token, body, isForm = false } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -24,6 +31,11 @@ async function request(path, { method = "GET", token, body, isForm = false } = {
   const payload = isJson ? await response.json().catch(() => null) : null;
 
   if (!response.ok) {
+    
+    if (response.status === 401 && path !== "/api/auth/google") {
+      unauthorizedHandler?.();
+    }
+
     throw new ApiError(
       payload?.message || `Erreur ${response.status}`,
       response.status,
@@ -35,11 +47,12 @@ async function request(path, { method = "GET", token, body, isForm = false } = {
 }
 
 export const api = {
-  // Auth
+  
   loginWithGoogle: (idToken) =>
     request("/api/auth/google", { method: "POST", body: { idToken } }),
   me: (token) => request("/api/auth/me", { token }),
 
+  
   uploadReport: (file, token) => {
     const form = new FormData();
     form.append("file", file);
@@ -52,6 +65,8 @@ export const api = {
   deleteReport: (id, token) => request(`/api/reports/${id}`, { method: "DELETE", token }),
   shareReport: (id, email, token) =>
     request(`/api/reports/${id}/share`, { method: "POST", token, body: { email } }),
+
+  
   getReportStats: (id, token) => request(`/api/public/reports/${id}/stats`, { token }),
 };
 
