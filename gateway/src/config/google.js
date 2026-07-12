@@ -8,11 +8,18 @@ if (!process.env.GOOGLE_CLIENT_ID) {
 
 export const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-export async function verifyGoogleIdToken(idToken) {
+async function verifyWithGoogle(idToken) {
   const ticket = await googleClient.verifyIdToken({
     idToken,
     audience: process.env.GOOGLE_CLIENT_ID,
   });
 
   return ticket.getPayload();
+}
+
+
+export const verifier = { verify: verifyWithGoogle };
+
+export function verifyGoogleIdToken(idToken) {
+  return verifier.verify(idToken);
 }
