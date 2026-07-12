@@ -6,6 +6,7 @@ import { TopNav } from "../components/TopNav.jsx";
 import { StatusBadge } from "../components/StatusBadge.jsx";
 import { ShareModal } from "../components/ShareModal.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
+import { ChartGrid } from "../components/ChartGrid.jsx";
 import { formatDateTime } from "../utils/formatDate.js";
 
 export function ReportDetailPage() {
@@ -104,19 +105,7 @@ export function ReportDetailPage() {
               )}
             </div>
 
-            <div className="report-detail-grid">
-              <section className="card report-panel report-panel-stats">
-                <h2>Statistiques</h2>
-                {stats?.stats ? (
-                  <pre className="report-panel-data">{JSON.stringify(stats.stats, null, 2)}</pre>
-                ) : (
-                  <p className="report-panel-pending">
-                    Valeurs manquantes, doublons, distributions, corrélations et anomalies
-                    apparaîtront ici une fois le microservice Analyse branché.
-                  </p>
-                )}
-              </section>
-
+            <div className="report-detail-stack">
               <section className="card report-panel report-panel-ai">
                 <h2>Explication IA</h2>
                 {stats?.explanation ? (
@@ -125,6 +114,18 @@ export function ReportDetailPage() {
                   <p className="report-panel-pending">
                     L'explication en langage clair générée par l'IA apparaîtra ici une fois le
                     microservice IA branché.
+                  </p>
+                )}
+              </section>
+
+              <section className="card report-panel report-panel-stats">
+                <h2>Statistiques</h2>
+                {stats?.stats ? (
+                  <ChartGrid charts={stats?.charts?.charts} />
+                ) : (
+                  <p className="report-panel-pending">
+                    Valeurs manquantes, doublons, distributions, corrélations et anomalies
+                    apparaîtront ici une fois le microservice Analyse branché.
                   </p>
                 )}
               </section>
