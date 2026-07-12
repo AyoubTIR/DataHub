@@ -4,10 +4,11 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { Logo } from "./Logo.jsx";
 
 export function TopNav() {
-  const { user, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const { pathname } = useLocation();
   const isDarkShell = pathname.startsWith("/home") || pathname.startsWith("/reports");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isTokenCopied, setIsTokenCopied] = useState(false);
   const menuRef = useRef(null);
 
   const initials = (user?.name || user?.email || "?")
@@ -38,6 +39,19 @@ export function TopNav() {
     };
   }, []);
 
+ 
+  const handleCopyToken = async () => {
+    if (!token) return;
+
+    try {
+      await navigator.clipboard.writeText(token);
+      setIsTokenCopied(true);
+      setTimeout(() => setIsTokenCopied(false), 2000);
+    } catch {
+      window.prompt("Copiez votre token JWT :", token);
+    }
+  };
+
   return (
     <header className="topnav">
       <div className="container topnav-inner">
@@ -66,7 +80,21 @@ export function TopNav() {
                 <div className="topnav-menu-email">{user?.email}</div>
               </div>
               {user?.role === "ADMIN" && <span className="badge badge-role">Admin</span>}
-              <button type="button" className="btn btn-ghost btn-sm btn-block topnav-logout" onClick={logout}>
+
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm btn-block"
+                onClick={handleCopyToken}
+                title="Pour interroger l'API publique depuis Postman"
+              >
+                {isTokenCopied ? "Token copié ✓" : "Copier mon token API"}
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm btn-block topnav-logout"
+                onClick={logout}
+              >
                 Se déconnecter
               </button>
             </div>
