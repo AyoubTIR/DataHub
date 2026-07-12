@@ -1,0 +1,267 @@
+{
+  "info": {
+    "name": "DataDetective AI — API publique",
+    "description": "API as a Service du projet DataDetective AI.\n\nToutes les routes sont protégées par JWT (Authorization: Bearer <token>).\nLes autorisations sont les mêmes que dans l'interface web : un client externe ne voit que les rapports dont son utilisateur est owner, viewer (via partage) ou admin.\n\nAVANT DE LANCER :\n1. Connectez-vous sur http://localhost:5173\n2. Cliquez sur votre avatar → « Copier mon token API »\n3. Collez le token dans la variable de collection `jwt` (onglet Variables)\n\nDÉMO ATTENDUE (exigence du sujet) :\n- « 1. Liste des rapports (AVEC JWT) »  → 200 + données\n- « 2. Liste des rapports (SANS JWT) »  → 401 access denied",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000",
+      "type": "string"
+    },
+    {
+      "key": "jwt",
+      "value": "",
+      "type": "string",
+      "description": "Collez ici le JWT récupéré via « Copier mon token API »"
+    },
+    {
+      "key": "reportId",
+      "value": "",
+      "type": "string",
+      "description": "Rempli automatiquement par la requête n°1"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Health check (pas d'auth)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        },
+        "description": "Vérifie simplement que le gateway répond."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Le gateway repond 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Le service est identifie', function () {",
+              "    pm.expect(pm.response.json().service).to.eql('gateway');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Liste des rapports (AVEC JWT) → 200",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/reports",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "reports"]
+        },
+        "description": "Renvoie les rapports auxquels l'appelant a accès (owner, viewer via partage, ou tous s'il est admin).\n\nChaque rapport porte son `accessRole` : owner | viewer | admin."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 : le JWT est accepte', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('La reponse contient une liste de rapports', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('count');",
+              "    pm.expect(body.reports).to.be.an('array');",
+              "});",
+              "",
+              "// On memorise le premier rapport PRET pour les requetes suivantes.",
+              "const body = pm.response.json();",
+              "const ready = body.reports.find(r => r.status === 'READY');",
+              "if (ready) {",
+              "    pm.collectionVariables.set('reportId', ready.id);",
+              "    console.log('reportId memorise : ' + ready.id);",
+              "} else {",
+              "    console.warn('Aucun rapport READY : uploadez un fichier avant de lancer la requete 3.');",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Liste des rapports (SANS JWT) → 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/reports",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "reports"]
+        },
+        "description": "Exactement la même URL que la requête n°1, mais sans l'en-tête Authorization.\n\nC'est la démonstration « access denied » demandée par le sujet : l'API refuse tout client non authentifié."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 : acces refuse sans JWT', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test('Le code d erreur est explicite', function () {",
+              "    pm.expect(pm.response.json().error).to.eql('unauthenticated');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Rapport complet (AVEC JWT) → 200",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/reports/{{reportId}}/stats",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "reports", "{{reportId}}", "stats"]
+        },
+        "description": "Le rapport complet en un seul appel : métadonnées + statistiques + explication en langage naturel + configuration des graphiques.\n\nLes statistiques viennent du gateway (source de vérité). L'explication et les graphiques viennent de service-ia. Si l'IA est indisponible, les statistiques sont quand même renvoyées et `meta.explanationAvailable` vaut false."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 : le rapport est accessible', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Les statistiques sont presentes', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.stats).to.not.eql(null);",
+              "    pm.expect(body.stats).to.have.property('columns');",
+              "});",
+              "",
+              "pm.test('Le role d acces est indique', function () {",
+              "    pm.expect(pm.response.json().accessRole).to.be.oneOf(['owner', 'viewer', 'admin']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Rapport complet (SANS JWT) → 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/reports/{{reportId}}/stats",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "reports", "{{reportId}}", "stats"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 : acces refuse sans JWT', function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Token invalide → 401",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer ceci-nest-pas-un-jwt"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/reports",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "reports"]
+        },
+        "description": "Un token forgé ne passe pas : la signature est vérifiée côté gateway avec JWT_SECRET."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 : la signature est verifiee', function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Rapport d'un autre utilisateur → 403",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/reports/{{foreignReportId}}/stats",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "reports", "{{foreignReportId}}", "stats"]
+        },
+        "description": "OPTIONNEL — nécessite l'id d'un rapport appartenant à quelqu'un d'autre (demandez-le à un camarade, ou créez-le avec un second compte Google).\n\nRenseignez la variable `foreignReportId`.\n\nDémontre la différence 401 / 403 :\n- 401 = je ne sais pas qui tu es\n- 403 = je sais qui tu es, mais tu n'as pas le droit\n\nDans l'interface web, ce 403 déclenche la page « Accès refusé » (et non la page de login)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403 : authentifie mais pas autorise', function () {",
+              "    pm.response.to.have.status(403);",
+              "});",
+              "",
+              "pm.test('Le code d erreur distingue bien 403 de 401', function () {",
+              "    pm.expect(pm.response.json().error).to.eql('forbidden');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
