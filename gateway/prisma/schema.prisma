@@ -1,0 +1,64 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DB_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ReportStatus {
+  PENDING
+  ANALYZING
+  READY
+  FAILED
+}
+
+enum ShareStatus {
+  PENDING
+  ACTIVE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+
+  reports Report[]
+
+  @@map("users")
+}
+
+model Report {
+  id        String       @id @default(uuid())
+  filename  String
+  status    ReportStatus @default(PENDING)
+  stats     Json?
+  ownerId   String
+  owner     User         @relation(fields: [ownerId], references: [id])
+  createdAt DateTime     @default(now())
+
+  shares ReportShare[]
+
+  @@map("reports")
+}
+
+model ReportShare {
+  id        String      @id @default(uuid())
+  reportId  String
+  report    Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  email     String
+  status    ShareStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+
+  @@unique([reportId, email])
+  @@map("report_shares")
+}

@@ -45,34 +45,36 @@
 
 ## Phase 4 — Microservice IA (GraphQL)
 
-- [ ] Initialiser Apollo Server
-- [ ] Écrire le schéma GraphQL : types `Report`, `Stats`, `Explanation`, `Chart`
-- [ ] Écrire la query `report(id)` qui retourne rapport + stats + explication + graphiques en un seul appel
-- [ ] Écrire la mutation `generateExplanation(reportId)`
-- [ ] Implémenter l'appel RPC vers le microservice Analyse pour récupérer les stats brutes
-- [ ] Construire le prompt à partir des stats et appeler l'API Gemini
-- [ ] Générer une config de graphique adaptée par colonne (histogramme si numérique, courbe si date, camembert si catégoriel à faible cardinalité)
-- [ ] Stocker le résultat (stats + explication + charts) dans PostgreSQL (base dédiée à service-ia)
-- [ ] Préparer une explication pré-générée de secours en cas d'échec ou de lenteur de l'API IA
-- [ ] Tester la query complète dans Apollo Sandbox
+- [x] Initialiser Apollo Server
+- [x] Écrire le schéma GraphQL : types `Report`, `Stats`, `Explanation`, `Chart` (implémenté comme un seul type `Report` avec des champs `JSON`, plutôt que 4 types distincts — fonctionnellement équivalent)
+- [x] Écrire la query `report(id)` qui retourne rapport + stats + explication + graphiques en un seul appel
+- [x] Écrire la mutation `generateExplanation(reportId)`
+- [x] Implémenter l'appel RPC vers le microservice Analyse pour récupérer les stats brutes (via le gateway, voir Phase 5 — pas d'appel direct IA→Analyse)
+- [x] Construire le prompt à partir des stats et appeler l'API Gemini
+- [x] Générer une config de graphique adaptée par colonne (histogramme si numérique, courbe si date, camembert si catégoriel à faible cardinalité) — `chartBuilder.js`, les 3 types couverts
+- [x] Stocker le résultat (stats + explication + charts) dans PostgreSQL (base dédiée à service-ia)
+- [x] Préparer une explication pré-générée de secours en cas d'échec ou de lenteur de l'API IA
+- [x] Tester la query complète (testé via GraphQL brut/curl plutôt que littéralement Apollo Sandbox, fonctionnellement équivalent)
 
 ## Phase 5 — Connexion RPC
 
-- [ ] Définir le format d'appel interne (JSON-RPC léger : `{method, params}`) entre IA et Analyse
-- [ ] Implémenter le endpoint receveur côté Analyse
-- [ ] Implémenter le client d'appel côté IA
-- [ ] Tester le flux complet : upload → Gateway → Analyse (calcul) → IA (RPC vers Analyse + appel Gemini) → rapport stocké en PostgreSQL
+**Architecture réelle, différente de ce qui était prévu ci-dessous** : `service-analyse` s'est révélé stateless (accepte uniquement un upload de fichier, pas de `reportId` réutilisable), donc un appel RPC direct IA→Analyse aurait nécessité de faire transiter le fichier jusqu'à IA. À la place : le **gateway** appelle Analyse à l'upload, **persiste** les stats (colonne `Report.stats`), puis déclenche `generateExplanation` sur IA. IA relit les stats via un endpoint interne du gateway (`GET /api/internal/reports/:id/stats`, sans JWT, service-à-service) plutôt que d'appeler Analyse directement. Pas de format JSON-RPC `{method, params}` — REST simple.
+
+- [x] ~~Définir le format d'appel interne (JSON-RPC léger : `{method, params}`) entre IA et Analyse~~ → REST simple gateway↔IA à la place (voir note ci-dessus)
+- [x] ~~Implémenter le endpoint receveur côté Analyse~~ → endpoint interne côté **gateway** à la place (`internalController.js`)
+- [x] Implémenter le client d'appel côté IA (`statsClient.js`, appelle le gateway)
+- [x] Tester le flux complet : upload → Gateway (calcul + persistance stats) → IA (fetch stats via gateway + appel Gemini) → rapport stocké en PostgreSQL — testé de bout en bout avec un vrai fichier
 
 ## Phase 6 — Frontend
 
-- [ ] Écran de login avec bouton Google
-- [ ] Stockage du JWT en mémoire (contexte React), attaché à chaque appel API
-- [ ] Page dashboard : liste des rapports (les miens + ceux partagés avec moi)
-- [ ] Écran d'upload (drag & drop CSV/Excel/JSON)
-- [ ] Page de détail d'un rapport : stats, graphiques interactifs, explication IA
-- [ ] Modale de partage (saisie d'un email)
-- [ ] Page "Accès refusé" (distincte de la page de login)
-- [ ] Routes protégées : redirection vers login si non connecté
+- [x] Écran de login avec bouton Google
+- [x] Stockage du JWT en mémoire (contexte React), attaché à chaque appel API
+- [x] Page dashboard : liste des rapports (les miens + ceux partagés avec moi) — + bonus onglet "Tous les rapports" pour l'admin
+- [x] Écran d'upload (drag & drop CSV/Excel/JSON)
+- [x] Page de détail d'un rapport : stats, graphiques interactifs, explication IA — `ChartGrid.jsx` (Recharts) : bar/donut/line/table
+- [x] Modale de partage (saisie d'un email)
+- [x] Page "Accès refusé" (distincte de la page de login)
+- [x] Routes protégées : redirection vers login si non connecté
 
 ## Phase 7 — Auth & RBAC bout en bout
 

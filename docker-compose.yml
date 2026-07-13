@@ -1,0 +1,68 @@
+services:
+  db-gateway:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gateway
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-gateway-data:/var/lib/postgresql/data
+
+  db-ia:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: service_ia
+      POSTGRES_USER: service_ia
+      POSTGRES_PASSWORD: service_ia
+    ports:
+      - "5433:5432"
+    volumes:
+      - db-ia-data:/var/lib/postgresql/data
+
+  gateway:
+    build: ./gateway
+    env_file: ./gateway/.env
+    ports:
+      - "4000:4000"
+    depends_on:
+      - db-gateway
+    volumes:
+      - ./gateway:/app
+      - /app/node_modules
+
+  service-analyse:
+    build: ./service-analyse
+    env_file: ./service-analyse/.env
+    ports:
+      - "4001:4001"
+    volumes:
+      - ./service-analyse:/app
+      - /app/node_modules
+
+  service-ia:
+    build: ./service-ia
+    env_file: ./service-ia/.env
+    ports:
+      - "4002:4002"
+    depends_on:
+      - db-ia
+      - service-analyse
+    volumes:
+      - ./service-ia:/app
+      - /app/node_modules
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  db-gateway-data:
+  db-ia-data:
